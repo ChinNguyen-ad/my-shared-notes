@@ -1,0 +1,30 @@
+create table public.notes (
+  id uuid primary key default gen_random_uuid(),
+  title text not null default '',
+  note text not null default '',
+  image_url text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.notes enable row level security;
+
+create policy "Anyone can read notes"
+on public.notes for select
+to anon, authenticated
+using (true);
+
+create policy "Anyone can add notes"
+on public.notes for insert
+to anon, authenticated
+with check (true);
+
+create policy "Anyone can update notes"
+on public.notes for update
+to anon, authenticated
+using (true)
+with check (true);
+
+create policy "Anyone can delete notes"
+on public.notes for delete
+to anon, authenticated
+using (true);
