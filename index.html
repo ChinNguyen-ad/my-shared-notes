@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My Shared Notes</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabaseClient/supabaseClient-js@2/dist/umd/supabaseClient.js"></script>
   <style>
     :root {
       font-family: system-ui, sans-serif;
@@ -218,13 +218,13 @@
   </div>
 
   <script>
-    const SUPABASE_URL = "https://nycxxdhljlypllhwxvlc.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_x7eSwiwjpacNMJiVWMCjWw_BP-F5G8k";
+    const supabaseClient_URL = "https://nycxxdhljlypllhwxvlc.supabaseClientClient.co";
+    const supabaseClient_KEY = "sb_publishable_x7eSwiwjpacNMJiVWMCjWw_BP-F5G8k";
     const BUCKET = "notes-images";
 
-    const supabase = window.supabase.createClient(
-      SUPABASE_URL,
-      SUPABASE_KEY
+    const supabaseClientClient = window.supabaseClientClient.createClient(
+      supabaseClient_URL,
+      supabaseClient_KEY
     );
 
     const cards = document.querySelector("#cards");
@@ -269,7 +269,7 @@
       const extension = file.name.split(".").pop();
       const path = `${crypto.randomUUID()}.${extension}`;
 
-      const { error } = await supabase.storage
+      const { error } = await supabaseClientClient.storage
         .from(BUCKET)
         .upload(path, file, {
           cacheControl: "3600",
@@ -279,7 +279,7 @@
 
       if (error) throw error;
 
-      const { data } = supabase.storage
+      const { data } = supabaseClient.storage
         .from(BUCKET)
         .getPublicUrl(path);
 
@@ -311,7 +311,7 @@
           imageUrl = uploaded.url;
         }
 
-        const { error } = await supabase
+        const { error } = await supabaseClient
           .from("notes")
           .insert({
             title,
@@ -355,7 +355,7 @@
     async function saveTask(id, titleInputElement, noteInputElement) {
       setStatus("Saving changes…");
 
-      const { error } = await supabase
+      const { error } = await supabaseClient
         .from("notes")
         .update({
           title: titleInputElement.value,
@@ -381,11 +381,11 @@
 
         if (position !== -1) {
           const path = task.image_url.slice(position + marker.length);
-          await supabase.storage.from(BUCKET).remove([path]);
+          await supabaseClient.storage.from(BUCKET).remove([path]);
         }
       }
 
-      const { error } = await supabase
+      const { error } = await supabaseClient
         .from("notes")
         .delete()
         .eq("id", task.id);
@@ -401,7 +401,7 @@
     async function loadTasks() {
       setStatus("Loading tasks…");
 
-      const { data, error } = await supabase
+      const { data, error } = await supabaseClient
         .from("notes")
         .select("*")
         .order("created_at", { ascending: false });
