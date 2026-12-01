@@ -1,30 +1,496 @@
-create table public.notes (
-  id uuid primary key default gen_random_uuid(),
-  title text not null default '',
-  note text not null default '',
-  image_url text,
-  created_at timestamptz not null default now()
-);
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Shared Notes</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      color: #20242a;
+      background: #f4f6f8;
+    }
 
-alter table public.notes enable row level security;
+    * { box-sizing: border-box; }
 
-create policy "Anyone can read notes"
-on public.notes for select
-to anon, authenticated
-using (true);
+    body {
+      margin: 0;
+      min-height: 100vh;
+    }
 
-create policy "Anyone can add notes"
-on public.notes for insert
-to anon, authenticated
-with check (true);
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 24px;
+      color: white;
+      background: #304f94;
+    }
 
-create policy "Anyone can update notes"
-on public.notes for update
-to anon, authenticated
-using (true)
-with check (true);
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
 
-create policy "Anyone can delete notes"
-on public.notes for delete
-to anon, authenticated
-using (true);
+    main {
+      max-width: 1100px;
+      margin: auto;
+      padding: 24px;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    button, input, textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .primary {
+      color: white;
+      background: #365eea;
+    }
+
+    .danger {
+      color: #9b1c1c;
+      background: #ffeaea;
+    }
+
+    .secondary {
+      background: #e8edf4;
+    }
+
+    #status {
+      min-height: 24px;
+      color: #666;
+    }
+
+    #cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      overflow: hidden;
+      border: 1px solid #dde2ea;
+      border-radius: 14px;
+      background: white;
+      box-shadow: 0 8px 24px rgb(27 39 64 / 8%);
+    }
+
+    .card-image {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+      background: #edf0f4;
+    }
+
+    .card-body {
+      padding: 16px;
+    }
+
+    .card input,
+    .card textarea {
+      width: 100%;
+      border: 1px solid #d7dce5;
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .card textarea {
+      min-height: 110px;
+      margin-top: 8px;
+      resize: vertical;
+    }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .empty {
+      grid-column: 1 / -1;
+      padding: 40px;
+      color: #777;
+      text-align: center;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgb(20 25 35 / 55%);
+    }
+
+    .modal[hidden] { display: none; }
+
+    .dialog {
+      width: min(560px, 100%);
+      max-height: 90vh;
+      overflow: auto;
+      border-radius: 14px;
+      padding: 22px;
+      background: white;
+    }
+
+    .dialog h2 {
+      margin-top: 0;
+    }
+
+    .dialog input,
+    .dialog textarea {
+      width: 100%;
+      margin-bottom: 12px;
+      border: 1px solid #d7dce5;
+      border-radius: 8px;
+      padding: 11px;
+    }
+
+    .dialog textarea {
+      min-height: 140px;
+      resize: vertical;
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>My Shared Notes</h1>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <strong id="task-count">Loading…</strong>
+      <button id="new-task" class="primary" type="button">+ New task</button>
+    </div>
+
+    <p id="status" aria-live="polite"></p>
+    <div id="cards"></div>
+  </main>
+
+  <div id="modal" class="modal" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <h2 id="dialog-title">New task</h2>
+
+      <label for="task-title">Title</label>
+      <input id="task-title" maxlength="120" placeholder="Task title">
+
+      <label for="task-note">Note</label>
+      <textarea id="task-note" placeholder="Write a note"></textarea>
+
+      <label for="task-image">Image (JPG, PNG or WebP, up to 10 MB)</label>
+      <input id="task-image" type="file" accept="image/jpeg,image/png,image/webp">
+
+      <div class="dialog-actions">
+        <button id="cancel" class="secondary" type="button">Cancel</button>
+        <button id="create" class="primary" type="button">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://nycxxdhljlypllhwxvlc.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_x7eSwiwjpacNMJiVWMCjWw_BP-F5G8k";
+    const BUCKET = "notes-images";
+
+    const supabase = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
+
+    const cards = document.querySelector("#cards");
+    const status = document.querySelector("#status");
+    const taskCount = document.querySelector("#task-count");
+    const modal = document.querySelector("#modal");
+    const titleInput = document.querySelector("#task-title");
+    const noteInput = document.querySelector("#task-note");
+    const imageInput = document.querySelector("#task-image");
+
+    function escapeHtml(value) {
+      const element = document.createElement("span");
+      element.textContent = value ?? "";
+      return element.innerHTML;
+    }
+
+    function setStatus(message) {
+      status.textContent = message;
+    }
+
+    function openModal() {
+      titleInput.value = "";
+      noteInput.value = "";
+      imageInput.value = "";
+      modal.hidden = false;
+      titleInput.focus();
+    }
+
+    function closeModal() {
+      modal.hidden = true;
+    }
+
+    async function uploadImage(file) {
+      if (file.size > 10 * 1024 * 1024) {
+        throw new Error("The image must be 10 MB or smaller.");
+      }
+
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        throw new Error("Only JPG, PNG and WebP images are allowed.");
+      }
+
+      const extension = file.name.split(".").pop();
+      const path = `${crypto.randomUUID()}.${extension}`;
+
+      const { error } = await supabase.storage
+        .from(BUCKET)
+        .upload(path, file, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: file.type
+        });
+
+      if (error) throw error;
+
+      const { data } = supabase.storage
+        .from(BUCKET)
+        .getPublicUrl(path);
+
+      return {
+        url: data.publicUrl,
+        path
+      };
+    }
+
+    async function createTask() {
+      const title = titleInput.value.trim();
+      const note = noteInput.value.trim();
+      const file = imageInput.files[0];
+      const createButton = document.querySelector("#create");
+
+      if (!title && !note && !file) {
+        setStatus("Enter a title or note, or choose an image.");
+        return;
+      }
+
+      createButton.disabled = true;
+      setStatus("Creating task…");
+
+      try {
+        let imageUrl = null;
+
+        if (file) {
+          const uploaded = await uploadImage(file);
+          imageUrl = uploaded.url;
+        }
+
+        const { error } = await supabase
+          .from("notes")
+          .insert({
+            title,
+            note,
+            image_url: imageUrl
+          });
+
+        if (error) throw error;
+
+        closeModal();
+        setStatus("Task saved.");
+        await loadTasks();
+      } catch (error) {
+        setStatus(error.message);
+      } finally {
+        createButton.disabled = false;
+      }
+    }
+
+    async function downloadImage(url, title) {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("Could not download the image.");
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+
+        link.href = objectUrl;
+        link.download = `${title || "shared-image"}-${Date.now()}`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      } catch (error) {
+        setStatus(error.message);
+      }
+    }
+
+    async function saveTask(id, titleInputElement, noteInputElement) {
+      setStatus("Saving changes…");
+
+      const { error } = await supabase
+        .from("notes")
+        .update({
+          title: titleInputElement.value,
+          note: noteInputElement.value
+        })
+        .eq("id", id);
+
+      if (error) {
+        setStatus(error.message);
+      } else {
+        setStatus("Changes saved.");
+      }
+    }
+
+    async function deleteTask(task) {
+      if (!confirm("Delete this task?")) return;
+
+      setStatus("Deleting task…");
+
+      if (task.image_url) {
+        const marker = `/object/public/${BUCKET}/`;
+        const position = task.image_url.indexOf(marker);
+
+        if (position !== -1) {
+          const path = task.image_url.slice(position + marker.length);
+          await supabase.storage.from(BUCKET).remove([path]);
+        }
+      }
+
+      const { error } = await supabase
+        .from("notes")
+        .delete()
+        .eq("id", task.id);
+
+      if (error) {
+        setStatus(error.message);
+      } else {
+        setStatus("Task deleted.");
+        await loadTasks();
+      }
+    }
+
+    async async function loadTasks() {
+      setStatus("Loading tasks…");
+
+      const { data, error } = await supabase
+        .from("notes")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        cards.innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`;
+        taskCount.textContent = "Could not load tasks";
+        setStatus("");
+        return;
+      }
+
+      taskCount.textContent =
+        `${data.length} task${data.length === 1 ? "" : "s"}`;
+
+      if (!data.length) {
+        cards.innerHTML =
+          `<p class="empty">No tasks yet. Create one to get started.</p>`;
+        setStatus("");
+        return;
+      }
+
+      cards.innerHTML = data.map((task) => `
+        <article class="card" data-id="${escapeHtml(task.id)}">
+          ${task.image_url
+            ? `<img class="card-image" src="${escapeHtml(task.image_url)}"
+                 alt="${escapeHtml(task.title || "Task image")}">`
+            : ""}
+          <div class="card-body">
+            <input
+              class="title"
+              value="${escapeHtml(task.title || "")}"
+              aria-label="Task title"
+              placeholder="Untitled task">
+
+            <textarea
+              class="note"
+              aria-label="Task note"
+              placeholder="Write a note">${escapeHtml(task.note || "")}</textarea>
+
+            <div class="card-actions">
+              <button class="save secondary" type="button">Save</button>
+              ${task.image_url
+                ? `<button class="download secondary" type="button">Download image</button>`
+                : ""}
+              <button class="delete danger" type="button">Delete</button>
+            </div>
+          </div>
+        </article>
+      `).join("");
+
+      setStatus("");
+
+      for (const task of data) {
+        const card = cards.querySelector(`[data-id="${task.id}"]`);
+        if (!card) continue;
+
+        const titleInputElement = card.querySelector(".title");
+        const noteInputElement = card.querySelector(".note");
+
+        card.querySelector(".save").addEventListener("click", () => {
+          saveTask(task.id, titleInputElement, noteInputElement);
+        });
+
+        const downloadButton = card.querySelector(".download");
+        if (downloadButton) {
+          downloadButton.addEventListener("click", () => {
+            downloadImage(task.image_url, task.title);
+          });
+        }
+
+        card.querySelector(".delete").addEventListener("click", () => {
+          deleteTask(task);
+        });
+      }
+    }
+
+    document.querySelector("#new-task").addEventListener("click", openModal);
+    document.querySelector("#cancel").addEventListener("click", closeModal);
+    document.querySelector("#create").addEventListener("click", createTask);
+
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) closeModal();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeModal();
+    });
+
+    loadTasks();
+  </script>
+</body>
+</html>
