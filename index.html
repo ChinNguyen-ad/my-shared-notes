@@ -1,169 +1,780 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My Shared Notes</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Shared Notes</title>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+<style>
+* {
+  box-sizing: border-box;
+}
 
-  <style>
-    * { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f6fa;
+  color: #18243a;
+}
 
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: Arial, sans-serif;
-      background: #f4f6f8;
-      color: #20242a;
+header {
+  background: #243d75;
+  color: white;
+  padding: 28px 24px;
+}
+
+header div, main {
+  max-width: 1100px;
+  margin: auto;
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+header p {
+  color: #dce6ff;
+  margin-bottom: 0;
+}
+
+main {
+  padding: 24px;
+}
+
+button, input, textarea, select {
+  font: inherit;
+}
+
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 15px;
+  cursor: pointer;
+  font-weight: bold;
+  background: #e8edf5;
+  color: #243d75;
+}
+
+button:hover {
+  opacity: 0.85;
+}
+
+button.primary {
+  background: #365eea;
+  color: white;
+}
+
+button.danger {
+  background: #fff0f0;
+  color: #a12626;
+}
+
+button.done {
+  background: #e1f5e9;
+  color: #17683c;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.stat, .card {
+  background: white;
+  border: 1px solid #e0e5ee;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 4px 16px #243d7509;
+}
+
+.stat strong {
+  display: block;
+  font-size: 30px;
+  margin-top: 8px;
+}
+
+.muted {
+  color: #657188;
+  font-size: 13px;
+}
+
+.toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+input, textarea, select {
+  padding: 11px;
+  border: 1px solid #cfd7e4;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  min-width: 0;
+}
+
+#search {
+  flex: 1;
+  min-width: 150px;
+}
+
+#cards {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.card h2 {
+  font-size: 19px;
+  margin: 12px 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.card p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.card img {
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  background: #f4f6fa;
+  border-radius: 8px;
+  margin-top: 12px;
+}
+
+.badge {
+  align-self: flex-start;
+  border-radius: 20px;
+  padding: 5px 12px;
+  background: #fff1d5;
+  color: #805000;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.badge.complete {
+  background: #e1f5e9;
+  color: #17683c;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 40px;
+  color: #657188;
+}
+
+dialog {
+  width: min(540px, calc(100% - 28px));
+  border: 0;
+  border-radius: 16px;
+  padding: 24px;
+  max-height: 90vh;
+  overflow: auto;
+  box-shadow: 0 20px 80px #0003;
+}
+
+dialog::backdrop {
+  background: #15233a88;
+}
+
+dialog h2 {
+  margin-top: 0;
+}
+
+label {
+  display: block;
+  font-weight: bold;
+  margin: 12px 0 6px;
+}
+
+form input:not([type="checkbox"]),
+form textarea {
+  width: 100%;
+}
+
+textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+#message, #formError {
+  color: #a12626;
+}
+
+.notice {
+  font-size: 13px;
+  color: #657188;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 520px) {
+  main {
+    padding: 16px;
+  }
+
+  .stat {
+    padding: 12px;
+  }
+
+  .stat strong {
+    font-size: 24px;
+  }
+
+  .toolbar .primary {
+    width: 100%;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div>
+    <h1>My Shared Notes</h1>
+    <p>
+      Submit your requests here and track their progress.
+      Completed requests will be marked as Done.
+    </p>
+  </div>
+</header>
+
+<main>
+
+  <div class="stats">
+    <div class="stat">
+      <span class="muted">Total Requests</span>
+      <strong id="total">0</strong>
+    </div>
+
+    <div class="stat">
+      <span class="muted">Pending</span>
+      <strong id="pending">0</strong>
+    </div>
+
+    <div class="stat">
+      <span class="muted">Done</span>
+      <strong id="completed">0</strong>
+    </div>
+  </div>
+
+  <div class="notice">
+    Local mode: requests are saved in this browser only.
+  </div>
+
+  <div class="toolbar">
+
+    <input
+      id="search"
+      type="search"
+      placeholder="Search requests..."
+      aria-label="Search requests"
+    >
+
+    <select id="filter" aria-label="Filter status">
+      <option value="all">All Statuses</option>
+      <option value="pending">Pending</option>
+      <option value="done">Done</option>
+    </select>
+
+    <button class="primary" id="add">
+      + New Request
+    </button>
+
+  </div>
+
+  <div id="message" role="status"></div>
+
+  <section id="cards"></section>
+
+</main>
+
+<dialog id="editor">
+
+  <form id="form">
+
+    <h2 id="heading">New Request</h2>
+
+    <label for="member">Member Name</label>
+    <input
+      id="member"
+      placeholder="Enter your name"
+      maxlength="100"
+      required
+    >
+
+    <label for="title">Request Title</label>
+    <input
+      id="title"
+      placeholder="Enter request title"
+      maxlength="180"
+      required
+    >
+
+    <label for="description">Request Details</label>
+    <textarea
+      id="description"
+      placeholder="Describe your request..."
+      maxlength="10000"
+      required
+    ></textarea>
+
+    <label for="attachment">
+      Image Attachment (Optional)
+    </label>
+
+    <input
+      id="attachment"
+      type="file"
+      accept="image/png,image/jpeg,image/webp,image/gif"
+    >
+
+    <label>
+      <input type="checkbox" id="removeImage">
+      Remove existing image
+    </label>
+
+    <p id="formError" role="alert"></p>
+
+    <div class="actions">
+      <button
+        type="submit"
+        class="primary"
+        id="save"
+      >
+        Save Request
+      </button>
+
+      <button type="button" id="cancel">
+        Cancel
+      </button>
+    </div>
+
+  </form>
+
+</dialog>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+const storageKey = "shared-notes-v1";
+
+let notes = [];
+let editing = null;
+
+// Load saved requests
+
+try {
+  const data = JSON.parse(
+    localStorage.getItem(storageKey) || "[]"
+  );
+
+  if (Array.isArray(data)) {
+    notes = data;
+  }
+} catch (error) {
+  $("message").textContent =
+    "Unable to load saved requests.";
+}
+
+// Save requests
+
+function commit(next) {
+  try {
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify(next)
+    );
+
+    notes = next;
+    $("message").textContent = "";
+    render();
+
+    return true;
+
+  } catch (error) {
+    $("message").textContent =
+      "Unable to save. Browser storage may be full.";
+
+    return false;
+  }
+}
+
+// Create elements safely
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+
+  if (text !== undefined) {
+    node.textContent = text;
+  }
+
+  if (className) {
+    node.className = className;
+  }
+
+  return node;
+}
+
+function action(text, className, callback) {
+  const button = element(
+    "button",
+    text,
+    className
+  );
+
+  button.type = "button";
+  button.addEventListener("click", callback);
+
+  return button;
+}
+
+// Render requests
+
+function render() {
+
+  const completed = notes.filter(
+    note => note.status === "done"
+  ).length;
+
+  $("total").textContent = notes.length;
+  $("pending").textContent =
+    notes.length - completed;
+  $("completed").textContent = completed;
+
+  const query = $("search").value.toLowerCase();
+  const filter = $("filter").value;
+
+  const filtered = notes.filter(note => {
+
+    const matchesStatus =
+      filter === "all" ||
+      note.status === filter;
+
+    const matchesSearch = [
+      note.member,
+      note.title,
+      note.description
+    ].join(" ").toLowerCase().includes(query);
+
+    return matchesStatus && matchesSearch;
+
+  });
+
+  $("cards").replaceChildren();
+
+  if (!filtered.length) {
+
+    $("cards").append(
+      element(
+        "div",
+        "No requests found.",
+        "empty"
+      )
+    );
+
+    return;
+  }
+
+  for (const note of filtered) {
+
+    const card = element(
+      "article",
+      undefined,
+      "card"
+    );
+
+    const isDone = note.status === "done";
+
+    card.append(
+      element(
+        "span",
+        isDone ? "DONE" : "PENDING",
+        isDone ? "badge complete" : "badge"
+      ),
+
+      element("h2", note.title),
+
+      element(
+        "div",
+        note.member + " | " +
+        new Date(note.created).toLocaleDateString(),
+        "muted"
+      ),
+
+      element("p", note.description)
+    );
+
+    if (
+      note.image &&
+      /^data:image\/(png|jpeg|webp|gif);base64,/.test(note.image)
+    ) {
+      const image = element("img");
+
+      image.src = note.image;
+      image.alt = "Request attachment";
+      image.loading = "lazy";
+
+      card.append(image);
     }
 
-    header {
-      padding: 18px 24px;
-      background: #304f94;
-      color: white;
+    const actions = element(
+      "div",
+      undefined,
+      "actions"
+    );
+
+    actions.append(
+
+      action(
+        isDone ? "Reopen" : "✓ Mark Done",
+        "done",
+        () => {
+          commit(
+            notes.map(item =>
+              item.id === note.id
+                ? {
+                    ...item,
+                    status: isDone
+                      ? "pending"
+                      : "done"
+                  }
+                : item
+            )
+          );
+        }
+      ),
+
+      action("Edit", "", () => {
+        openEditor(note);
+      }),
+
+      action("Delete", "danger", () => {
+
+        if (confirm("Delete this request?")) {
+
+          commit(
+            notes.filter(
+              item => item.id !== note.id
+            )
+          );
+
+        }
+      })
+
+    );
+
+    card.append(actions);
+    $("cards").append(card);
+
+  }
+}
+
+// Open new or existing request
+
+function openEditor(note = null) {
+
+  editing = note;
+
+  $("form").reset();
+  $("formError").textContent = "";
+
+  $("heading").textContent =
+    note ? "Edit Request" : "New Request";
+
+  $("member").value = note?.member || "";
+  $("title").value = note?.title || "";
+  $("description").value =
+    note?.description || "";
+
+  $("editor").showModal();
+
+}
+
+// Read image attachments
+
+function readImage(file) {
+
+  return new Promise((resolve, reject) => {
+
+    const allowedTypes = [
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "image/gif"
+    ];
+
+    if (
+      !allowedTypes.includes(file.type) ||
+      file.size > 1024 * 1024
+    ) {
+      reject(
+        new Error(
+          "Please select an image under 1 MB."
+        )
+      );
+      return;
     }
 
-    header h1 {
-      margin: 0;
-      font-size: 24px;
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      resolve(reader.result);
+    };
+
+    reader.onerror = () => {
+      reject(new Error("Unable to read image."));
+    };
+
+    reader.readAsDataURL(file);
+
+  });
+
+}
+
+// Button events
+
+$("add").onclick = () => openEditor();
+
+$("cancel").onclick = () => {
+  $("editor").close();
+};
+
+$("search").oninput = render;
+$("filter").onchange = render;
+
+// Submit request
+
+$("form").onsubmit = async event => {
+
+  event.preventDefault();
+
+  $("save").disabled = true;
+  $("formError").textContent = "";
+
+  try {
+
+    const old = editing;
+
+    let image = $("removeImage").checked
+      ? ""
+      : old?.image || "";
+
+    const file = $("attachment").files[0];
+
+    if (file) {
+      image = await readImage(file);
     }
 
-    main {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 24px;
+    const member = $("member").value.trim();
+    const title = $("title").value.trim();
+    const description =
+      $("description").value.trim();
+
+    if (!member || !title || !description) {
+      throw new Error(
+        "Please fill in all required fields."
+      );
     }
 
-    .toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
+    const note = {
+
+      id: old?.id ||
+        (
+          globalThis.crypto?.randomUUID?.() ||
+          Date.now() + "-" + Math.random()
+        ),
+
+      member: member,
+      title: title,
+      description: description,
+      image: image,
+
+      status: old?.status || "pending",
+
+      created: old?.created ||
+        new Date().toISOString()
+
+    };
+
+    const next = old
+      ? notes.map(item =>
+          item.id === old.id ? note : item
+        )
+      : [note, ...notes];
+
+    if (commit(next)) {
+      $("editor").close();
+    } else {
+      $("formError").textContent =
+        "Save failed. Try a smaller image.";
     }
 
-    button, input, textarea {
-      font: inherit;
+  } catch (error) {
+
+    $("formError").textContent = error.message;
+
+  } finally {
+
+    $("save").disabled = false;
+
+  }
+
+};
+
+// Sync between tabs in the same browser
+
+window.addEventListener("storage", event => {
+
+  if (event.key === storageKey) {
+
+    try {
+      notes = JSON.parse(event.newValue || "[]");
+      render();
+    } catch (error) {
+      $("message").textContent =
+        "Unable to synchronize requests.";
     }
 
-    button {
-      border: 0;
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-weight: bold;
-      cursor: pointer;
-    }
+  }
 
-    button:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
+});
 
-    .primary {
-      background: #365eea;
-      color: white;
-    }
+// Initialize website
 
-    .secondary {
-      background: #e8edf4;
-      color: #20242a;
-    }
+render();
 
-    .danger {
-      background: #ffeaea;
-      color: #9b1c1c;
-    }
+</script>
 
-    #status {
-      min-height: 24px;
-      color: #666;
-    }
-
-    #cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 16px;
-    }
-
-    .card {
-      overflow: hidden;
-      border: 1px solid #dde2ea;
-      border-radius: 14px;
-      background: white;
-      box-shadow: 0 8px 24px rgb(27 39 64 / 8%);
-    }
-
-    .card-image {
-      width: 100%;
-      height: 180px;
-      object-fit: cover;
-      background: #edf0f4;
-    }
-
-    .card-body {
-      padding: 16px;
-    }
-
-    .card input,
-    .card textarea {
-      width: 100%;
-      border: 1px solid #d7dce5;
-      border-radius: 8px;
-      padding: 10px;
-    }
-
-    .card textarea {
-      min-height: 110px;
-      margin-top: 8px;
-      resize: vertical;
-    }
-
-    .card-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    .empty {
-      grid-column: 1 / -1;
-      padding: 40px;
-      text-align: center;
-      color: #777;
-    }
-
-    .modal {
-      position: fixed;
-      inset: 0;
-      z-index: 10;
-      display: grid;
-      place-items: center;
-      padding: 20px;
-      background: rgb(20 25 35 / 55%);
-    }
-
-    .modal[hidden] {
-      display: none;
-    }
-
-    .dialog {
-      width: min(560px, 100%);
-      max-height: 90vh;
-      overflow: auto;
-      border-radius: 14px;
-      padding: 22px;
-      background: white;
-    }
-
-    .dialog h2 {
-      margin-top: 0;
-    }
-
-    .dialog label {
-      display: block;
-      margin-bottom: 6px;
-      font-weight: bold;
-    }
-
-    .dialog input,
-    .dialog textarea*
+</body>
+</html>
