@@ -10,7 +10,10 @@ header button:hover, header button:focus-visible { background: #e8edf7 !importan
 #answerDialog{width:min(760px,95vw)} .answerText{white-space:pre-wrap;overflow-wrap:anywhere} .answerButton{background:#e9eefb;color:#304f94;border-color:#c7d4ee} #answerHistory{max-height:40vh;overflow:auto} #answerError{margin:10px 0} #answerDialog .actions{flex-wrap:wrap}
 
 .member-group{margin:20px 0 28px}.member-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#e5ebf6;border:1px solid #d6deea;border-radius:8px;padding:12px 16px;margin-bottom:8px;color:#243d75}.member-heading h2{font-size:18px;margin:0}.member-summary{font-size:12px;color:#425575;font-weight:600}.member-group .sheet{max-height:72vh}.member-heading button{color:#243d75;background:white}.member-empty{padding:24px;background:white;border:1px solid #d6deea;border-radius:8px;text-align:center;color:#657188}
-</style></head><body><header><div><h1>My Shared Notes</h1><p>Team request tracker · Shared workspace</p></div><div id="account" hidden><button id="historyBtn" type="button">History</button><button id="updatesBtn">Request update</button> <button id="topicsBtn">Topic</button> <span id="email"></span> <button id="logout">Sign out</button></div></header><main><section id="login" class="login"><h2>Team login</h2><form id="loginForm"><label for="loginEmail">Email</label><input type="email" id="loginEmail" required autocomplete="username"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"><p><button class="primary">Sign in</button></p></form><div id="authMessage" role="status"></div></section><section id="board" hidden><div class="stats"><div class="stat"><span class="muted">Total tasks</span><strong id="total">0</strong></div><div class="stat"><span class="muted">Pending</span><strong id="pending">0</strong></div><div class="stat"><span class="muted">Done</span><strong id="done">0</strong></div></div><div class="toolbar"><input id="search" type="search" placeholder="Search member, task or details…" aria-label="Search tasks"><select id="filter" aria-label="Filter status"><option value="all">All statuses</option><option value="pending">Pending</option><option value="done">Done</option></select><button id="sortBtn" type="button" aria-expanded="false" aria-controls="taskSort">Sort</button><select id="taskSort" aria-label="Sort tasks within each member table" hidden><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Task name A–Z</option><option value="status">Pending first</option><option value="updated">Recently updated</option></select><button id="refresh">Refresh</button><button id="add" class="primary">+ New Task</button></div><div id="message" role="status"></div><div id="memberTables"></div><p class="muted">Scroll horizontally on small screens. Changes are shared; the sheet refreshes automatically every 15 seconds.</p></section></main><dialog id="siteHistory" aria-labelledby="historyTitle">
+.member-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.member-controls select{max-width:100%;color:#243d75}
+@media(max-width:600px){.member-controls{width:100%}}
+</style></head><body><header><div><h1>My Shared Notes</h1><p>Team request tracker · Shared workspace</p></div><div id="account" hidden><button id="historyBtn" type="button">History</button><button id="updatesBtn">Request update</button> <button id="topicsBtn">Topic</button> <span id="email"></span> <button id="logout">Sign out</button></div></header><main><section id="login" class="login"><h2>Team login</h2><form id="loginForm"><label for="loginEmail">Email</label><input type="email" id="loginEmail" required autocomplete="username"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"><p><button class="primary">Sign in</button></p></form><div id="authMessage" role="status"></div></section><section id="board" hidden><div class="stats"><div class="stat"><span class="muted">Total tasks</span><strong id="total">0</strong></div><div class="stat"><span class="muted">Pending</span><strong id="pending">0</strong></div><div class="stat"><span class="muted">Done</span><strong id="done">0</strong></div></div><div class="toolbar"><input id="search" type="search" placeholder="Search member, task or details…" aria-label="Search tasks"><select id="filter" aria-label="Filter status"><option value="all">All statuses</option><option value="pending">Pending</option><option value="done">Done</option></select><button id="sortBtn" type="button" aria-expanded="false" aria-controls="taskSort">Sort</button><select id="taskSort" aria-label="Sort tasks within each member table" hidden><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Task name A–Z</option><option value="customer">Customer ID</option><option value="status">Pending first</option><option value="updated">Recently updated</option></select><button id="refresh">Refresh</button><button id="add" class="primary">+ New Task</button></div><div id="message" role="status"></div><div id="memberTables"></div><p class="muted">Scroll horizontally on small screens. Changes are shared; the sheet refreshes automatically every 15 seconds.</p></section></main><dialog id="siteHistory" aria-labelledby="historyTitle">
 <div class="communityhead"><h2 id="historyTitle">History</h2><button id="closeHistory" type="button">Close</button></div>
 <p class="muted">Recent changes by signed-in team members. History starts when tracking is enabled.</p>
 <div class="actions"><button id="refreshHistory" type="button">Refresh</button><button id="olderHistory" type="button" hidden>Older changes</button></div>
@@ -24,12 +27,46 @@ function node(tag,value,cls){const e=document.createElement(tag);if(value!=null)
 function button(label,fn,cls){const b=node('button',label,cls);b.type='button';b.onclick=fn;return b}
 function cell(tr,value,cls){const td=node('td',typeof value==='string'?value:null,cls);if(value instanceof Node)td.append(value);tr.append(td);return td}
 function date(s){return s?new Date(s).toLocaleString():'—'}
+const collapsedMembers=new Set();
+const memberSorts=new Map();
+
 function render(){const done=notes.filter(n=>n.status==='done').length;$('total').textContent=notes.length;$('pending').textContent=notes.length-done;$('done').textContent=done;const q=$('search').value.trim().toLowerCase(),f=$('filter').value;const list=notes.filter(n=>(f==='all'||n.status===f)&&[n.member_name,n.title,n.description,n.customer_id,n.link].join(' ').toLowerCase().includes(q));const root=$('memberTables');root.replaceChildren();if(!list.length){root.append(node('div','No tasks found.','member-empty'));return;}
-const groups=new Map();for(const n of list){const name=String(n.member_name||'').trim()||'Unassigned', key=name.toLowerCase();if(!groups.has(key))groups.set(key,{name,items:[]});groups.get(key).items.push(n);}
+const groups=new Map();for(const n of list){const name=String(n.member_name||'').trim()||'Unassigned', key=name.toLowerCase();if(!groups.has(key))groups.set(key,{key,name,items:[]});groups.get(key).items.push(n);}
 for(const group of [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}))){
 const section=node('section',null,'member-group'), heading=node('div',null,'member-heading');const complete=group.items.filter(n=>n.status==='done').length;heading.append(node('h2',group.name),node('span',`${group.items.length} tasks · ${group.items.length-complete} pending · ${complete} done`,'member-summary'),button('+ Add task',()=>{openEditor();$('member').value=group.name;}));section.append(heading);
 const sheet=node('div',null,'sheet'),table=node('table'),thead=node('thead'),hr=node('tr'),tbody=node('tbody');table.setAttribute('aria-label','Tasks for '+group.name);for(const label of ['No.','Member','Customer ID','Task','Request details','Attachment','Link','Status','Created','Last updated','Actions']){const th=node('th',label);th.scope='col';hr.append(th);}thead.append(hr);table.append(thead,tbody);sheet.append(table);section.append(sheet);
-group.items.sort(compareTasks).forEach((n,i)=>{const tr=node('tr');cell(tr,String(i+1));cell(tr,n.member_name);cell(tr,n.customer_id||'—');cell(tr,n.title,'task');cell(tr,n.description,'details');cell(tr,n.image_path||n.image_url?button('View image',()=>viewImage(n)):'—');cell(tr,linkButton(n.link));const s=node('select',null,'status '+(n.status==='done'?'done':''));s.setAttribute('aria-label','Status for '+n.title);s.add(new Option('Pending','pending'));s.add(new Option('Done','done'));s.value=n.status;s.onchange=async()=>{s.disabled=true;try{await patch(n,{status:s.value})}catch(e){msg('message',e.message,true);s.value=n.status}finally{s.disabled=false}};cell(tr,s);cell(tr,date(n.created_at),'muted');cell(tr,date(n.updated_at),'muted');const a=node('div',null,'actions');a.append(button('Answer',()=>openAnswer(n),'answerButton'),button('Edit',()=>openEditor(n)),button('Delete',()=>deleteTask(n),'danger'));cell(tr,a);tbody.append(tr)})
+
+const controls=node('div',null,'member-controls');
+const sort=$('taskSort').cloneNode(true);
+sort.removeAttribute('id');
+sort.hidden=false;
+sort.setAttribute('aria-label','Sort tasks for '+group.name);
+sort.prepend(new Option('Sort tasks (board order)',''));
+sort.value=memberSorts.get(group.key)||'';
+sort.onchange=()=>{
+  memberSorts.set(group.key,sort.value);
+  render();
+  document.getElementById(sheet.id+'-sort')?.focus();
+};
+sheet.id='member-tasks-'+encodeURIComponent(group.key);
+sort.id=sheet.id+'-sort';
+const toggle=button('',()=>{
+  if(collapsedMembers.has(group.key))collapsedMembers.delete(group.key);
+  else collapsedMembers.add(group.key);
+  updateTableVisibility();
+});
+toggle.setAttribute('aria-controls',sheet.id);
+function updateTableVisibility(){
+  const collapsed=collapsedMembers.has(group.key);
+  sheet.hidden=collapsed;
+  toggle.textContent=collapsed?'Expand tasks':'Collapse tasks';
+  toggle.setAttribute('aria-expanded',String(!collapsed));
+}
+updateTableVisibility();
+controls.append(toggle,sort);
+heading.insertBefore(controls,heading.lastElementChild);
+
+group.items.sort((a,b)=>compareTasks(a,b,sort.value||$('taskSort').value)).forEach((n,i)=>{const tr=node('tr');cell(tr,String(i+1));cell(tr,n.member_name);cell(tr,n.customer_id||'—');cell(tr,n.title,'task');cell(tr,n.description,'details');cell(tr,n.image_path||n.image_url?button('View image',()=>viewImage(n)):'—');cell(tr,linkButton(n.link));const s=node('select',null,'status '+(n.status==='done'?'done':''));s.setAttribute('aria-label','Status for '+n.title);s.add(new Option('Pending','pending'));s.add(new Option('Done','done'));s.value=n.status;s.onchange=async()=>{s.disabled=true;try{await patch(n,{status:s.value})}catch(e){msg('message',e.message,true);s.value=n.status}finally{s.disabled=false}};cell(tr,s);cell(tr,date(n.created_at),'muted');cell(tr,date(n.updated_at),'muted');const a=node('div',null,'actions');a.append(button('Answer',()=>openAnswer(n),'answerButton'),button('Edit',()=>openEditor(n)),button('Delete',()=>deleteTask(n),'danger'));cell(tr,a);tbody.append(tr)})
 root.append(section);
 }
 }
@@ -40,7 +77,7 @@ function openEditor(n=null){editing=n;$('taskForm').reset();$('heading').textCon
 async function removeFile(path){if(!path)return;const {error}=await db.storage.from(bucket).remove([path]);if(error)msg('message','Task saved, but attachment cleanup failed: '+error.message,true)}
 $('taskForm').onsubmit=async e=>{e.preventDefault();if(busy||!user)return;busy=true;$('save').disabled=true;$('cancel').disabled=true;let uploaded=null,committed=false;const old=editing;try{const payload={customer_id:$('customer').value.trim(),link:safeLink($('link').value.trim()),member_name:$('member').value.trim(),title:$('title').value.trim(),description:$('description').value.trim(),status:$('taskStatus').value};if(!payload.member_name||!payload.title||!payload.description)throw Error('Fill in all required fields.');const file=$('file').files[0];if(file){const exts={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif'};if(!exts[file.type]||file.size>5*1024*1024)throw Error('Use PNG, JPG, WEBP or GIF, max 5 MB.');const path=`${user.id}/${crypto.randomUUID()}.${exts[file.type]}`;const {error}=await db.storage.from(bucket).upload(path,file,{contentType:file.type});if(error)throw error;uploaded=path;payload.image_path=path;payload.image_url=null}else if($('remove').checked){payload.image_path=null;payload.image_url=null}if(old){await patch(old,payload)}else{const {data,error}=await db.from('notes').insert({...payload,created_by:user.id,created_by_email:user.email}).select().single();if(error)throw error;notes.unshift(data);render()}committed=true;$('editor').close();msg('message','Task saved.');if(old?.image_path&&(uploaded||$('remove').checked))await removeFile(old.image_path)}catch(e){if(uploaded&&!committed)await removeFile(uploaded);msg('formError',e.message,true)}finally{busy=false;$('save').disabled=false;$('cancel').disabled=false;await load(true)}};
 async function deleteTask(n){if(!confirm('Delete this task permanently?'))return;try{const {data,error}=await db.from('notes').delete().eq('id',n.id).eq('updated_at',n.updated_at).select('id').maybeSingle();if(error)throw error;if(!data)throw Error('Task changed elsewhere. Refresh and try again.');notes=notes.filter(x=>x.id!==n.id);render();msg('message','Task deleted.');await removeFile(n.image_path)}catch(e){msg('message',e.message,true)}}
-function session(s){const previous=user?.id;user=s?.user||null;$('login').hidden=!!user;$('board').hidden=!user;$('account').hidden=!user;$('email').textContent=user?.email||'';if(previous!==user?.id){if($('siteHistory').open)$('siteHistory').close();$('historyList').replaceChildren();notes=[];render();if($('editor').open)$('editor').close();if($('community').open)$('community').close();if($('answerDialog').open)$('answerDialog').close();$('answerHistory').replaceChildren();answerTask=null;$('communityList').replaceChildren()}if(user)setTimeout(()=>load(),0)}
+function session(s){const previous=user?.id;user=s?.user||null;$('login').hidden=!!user;$('board').hidden=!user;$('account').hidden=!user;$('email').textContent=user?.email||'';if(previous!==user?.id){collapsedMembers.clear();memberSorts.clear();if($('siteHistory').open)$('siteHistory').close();$('historyList').replaceChildren();notes=[];render();if($('editor').open)$('editor').close();if($('community').open)$('community').close();if($('answerDialog').open)$('answerDialog').close();$('answerHistory').replaceChildren();answerTask=null;$('communityList').replaceChildren()}if(user)setTimeout(()=>load(),0)}
 $('loginForm').onsubmit=async e=>{e.preventDefault();try{const {error}=await db.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('password').value});if(error)throw error;$('password').value='';msg('authMessage')}catch(e){msg('authMessage',e.message,true)}};
 $('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)msg('message',error.message,true)};$('search').oninput=render;$('filter').onchange=render;$('refresh').onclick=()=>load();$('add').onclick=()=>openEditor();$('cancel').onclick=()=>$('editor').close();$('editor').addEventListener('cancel',e=>{if(busy)e.preventDefault()});
 
@@ -66,10 +103,11 @@ $('answerForm').onsubmit=async e=>{e.preventDefault();if(!user||!answerTask||ans
 
 try{db=window.supabase.createClient('https://kmkpqwnydezdajkrdvjv.supabase.co','sb_publishable_Ho33b0TwE9_zY0TLZGO5bg_9VLETyaW');db.auth.onAuthStateChange((_event,s)=>session(s));setInterval(()=>{if(!document.hidden&&!$('editor').open)load(true)},15000)}catch(e){msg('authMessage','Unable to connect: '+e.message,true)}
 
-function compareTasks(a,b){
+function compareTasks(a,b,order){
   const time=(value)=>Date.parse(value)||0;
   const newest=time(b.created_at)-time(a.created_at)||String(a.id).localeCompare(String(b.id));
-  switch($('taskSort').value){
+  switch(order){
+    case 'customer': return String(a.customer_id||'').localeCompare(String(b.customer_id||''),undefined,{numeric:true,sensitivity:'base'})||newest;
     case 'oldest': return time(a.created_at)-time(b.created_at)||newest;
     case 'title': return String(a.title||'').localeCompare(String(b.title||''),undefined,{sensitivity:'base',numeric:true})||newest;
     case 'status': return Number(a.status==='done')-Number(b.status==='done')||newest;
